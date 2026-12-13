@@ -1,18 +1,6 @@
-import { parseTwkanIndex, parseTwkanLanding, parseTwkanSearch, twkanSearchUrl } from './parsers/twkan'
+import { parseTwkanIndex, parseTwkanLanding } from './parsers/twkan'
 import type { NovelMetadata, ParsedIndex } from './parsers/types'
 import { fetchHtml } from './transport'
-
-export async function searchTwkan(query: string, page = 1) {
-  const normalized = query.trim()
-  if (!normalized) return { results: [], page: 1, query: '' }
-  const response = await fetchHtml(twkanSearchUrl(normalized, page))
-  const redirectedNovelId = response.finalUrl?.match(/\/book\/(\d+)\.html/)?.[1]
-  if (redirectedNovelId) {
-    const metadata = await fetchTwkanMetadata(redirectedNovelId)
-    return { results: [{ ...metadata, description: metadata.description }], page, query: normalized }
-  }
-  return { results: parseTwkanSearch(response.html), page, query: normalized }
-}
 
 export async function fetchTwkanMetadata(novelId: string): Promise<NovelMetadata> {
   const landingUrl = `https://twkan.com/book/${novelId}.html`

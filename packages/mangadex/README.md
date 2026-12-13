@@ -1,6 +1,6 @@
 # MangaDex
 
-MangaDex API v5 adapter for Inkrail protocol v1. No account or API key is required for public hosted manga.
+MangaDex API v5 adapter for Inkrail protocol v1, with public access and optional personal-client OAuth authentication.
 
 ## Features
 
@@ -11,6 +11,12 @@ MangaDex API v5 adapter for Inkrail protocol v1. No account or API key is requir
 - Per-process API pacing, MangaDex@Home pacing, cancellation, bounded image responses, and rate-limit cooldown errors.
 
 ## Settings
+
+Authentication defaults to `public`, which keeps public API requests cacheable. Choose `personal` to use an approved MangaDex personal client. Supply the client ID, client secret, username, and password in Extensions settings. The client must belong to that account. The secret, username, and password use private settings and are omitted from the extension listing.
+
+Inkrail can also supply these values from its private `.env`: `MANGADEX_AUTHENTICATION=personal`, `MANGADEX_CLIENT_ID`, `MANGADEX_CLIENT_SECRET`, `MANGADEX_USERNAME`, and `MANGADEX_PASSWORD`. Restart Inkrail after editing `.env`. Explicit extension settings take precedence. Standalone source runners supply the same fields in `ctx.config`.
+
+Version 1.2.0 obtains short-lived access tokens using the password grant, refreshes them automatically, and retries a rejected access token once. Tokens stay in process memory. Authentication applies to manga metadata, search, and chapter feeds; MangaDex@Home lookups, covers, image nodes, and image reports receive no credentials. Authentication requests and authenticated API requests reject redirects.
 
 Language defaults to `en`; enter a MangaDex language code such as `id`, `ja`, or `pt-br` for another edition. Library identities include the language, so changing this setting does not mix chapters into books already saved in another language.
 
@@ -27,5 +33,6 @@ The adapter inherits Inkrail's DNS override settings. Cloudflare DNS-over-HTTPS 
 ## References
 
 - [MangaDex API documentation](https://api.mangadex.org/docs/)
+- [Personal client authentication](https://api.mangadex.org/docs/02-authentication/personal-clients/)
 - [Retrieving chapter images and image-node reports](https://api.mangadex.org/docs/04-chapter/retrieving-chapter)
 - [Chapter feed](https://api.mangadex.org/docs/04-chapter/feed/)

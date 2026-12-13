@@ -1,6 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { sourceFetch } from './network-fetch'
 import { retryAfterMilliseconds } from './source-rate-limit'
+import { createMangaDexAuth } from './mangadex-auth'
 
 const API = 'https://api.mangadex.org'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -108,6 +109,7 @@ export function mangaChapterDirectory(chapters: Entity[], pages: Page[]) {
 }
 
 export function createMangaDex(fetcher: typeof fetch = sourceFetch, paceMs = 300) {
+  const auth = createMangaDexAuth(fetcher)
   let apiNext = 0, atHomeNext = 0
   let queue: Promise<unknown> = Promise.resolve()
   const homes = new Map<string, { expires: number; value: any }>()
@@ -125,7 +127,18 @@ export function createMangaDex(fetcher: typeof fetch = sourceFetch, paceMs = 300
       queue = task.catch(() => {}); await task
     }
     const signal = ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000)
-    const result = await fetcher(url, { headers: { 'User-Agent': 'Inkrail-MangaDex/1.0', accept: api ? 'application/json' : 'image/*' }, signal })
+    const parsed = new URL(url)
+    const authenticate = api && parsed.origin === API && !parsed.pathname.startsWith('/at-home/')
+    const accessToken = authenticate ? await auth.token(ctx) : undefined
+    const headers: Record<string, string> = { 'User-Agent': 'Inkrail-MangaDex/1.1', accept: api ? 'application/json' : 'image/*' }
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    let result = await fetcher(url, { headers, signal, ...(accessToken ? { redirect: 'error' as const } : {}) })
+    if (result.status === 401 && accessToken) {
+      await result.body?.cancel()
+      auth.invalidate(accessToken)
+      const refreshedHeaders = { ...headers, Authorization: `Bearer ${await auth.token(ctx)}` }
+      result = await fetcher(url, { headers: refreshedHeaders, signal, redirect: 'error' })
+    }
     if (result.status === 429) {
       const reset = Number(result.headers.get('x-ratelimit-retry-after')) * 1000
       const ms = Number.isFinite(reset) && reset > Date.now() ? reset - Date.now() : retryAfterMilliseconds(result.headers.get('retry-after'))

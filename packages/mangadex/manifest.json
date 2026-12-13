@@ -1,7 +1,7 @@
 {
   "id": "mangadex",
   "name": "MangaDex",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "protocol": 1,
   "entry": "index.mjs",
   "mediaType": "MANGA",
@@ -45,6 +45,33 @@
     }
   ],
   "settings": [
+    {
+      "key": "authentication",
+      "label": "Authentication",
+      "type": "select",
+      "options": ["public", "personal"],
+      "default": "public"
+    },
+    {
+      "key": "clientId",
+      "label": "MangaDex personal client ID",
+      "type": "text"
+    },
+    {
+      "key": "clientSecret",
+      "label": "MangaDex client secret",
+      "type": "secret"
+    },
+    {
+      "key": "username",
+      "label": "MangaDex username",
+      "type": "secret"
+    },
+    {
+      "key": "password",
+      "label": "MangaDex password",
+      "type": "secret"
+    },
     {
       "key": "language",
       "label": "Chapter language code (en, id, ja, etc.)",

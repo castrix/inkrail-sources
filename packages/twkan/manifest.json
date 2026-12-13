@@ -1,7 +1,7 @@
 {
   "id": "twkan",
   "name": "TWKAN",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "protocol": 1,
   "entry": "index.mjs",
   "mediaType": "NOVEL",
@@ -19,6 +19,29 @@
     "chapter",
     "browser"
   ],
-  "filters": [],
+  "filters": [
+    {
+      "key": "sort",
+      "label": "Sort by",
+      "type": "select",
+      "default": "weekly-popularity",
+      "options": ["weekly-popularity", "recommendations", "new-books", "monthly-votes"],
+      "browseOnly": true
+    },
+    {
+      "key": "category",
+      "label": "Category",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "玄幻奇幻", "武俠仙俠", "現代都市", "歷史軍事", "科幻小說", "遊戲競技", "恐怖靈異", "言情小說", "動漫同人", "其他類型"]
+    },
+    {
+      "key": "status",
+      "label": "Publication status",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "ongoing", "completed"]
+    }
+  ],
   "settings": []
 }

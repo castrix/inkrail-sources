@@ -12,6 +12,27 @@ const ok = (value: any) => new Response(JSON.stringify({ result: 'ok', ...value 
 function mocked(responses: Response[]) { const fetcher = vi.fn(); for (const r of responses) fetcher.mockResolvedValueOnce(r); return { fetcher, source: createMangaDex(fetcher, 0) } }
 
 describe('MangaDex source', () => {
+  it('authenticates catalog requests, refreshes a rejected token once, and keeps image traffic anonymous', async () => {
+    const credentials = { config: { authentication: 'personal', clientId: 'personal-client-fixture', clientSecret: 'fixture-secret', username: 'fixture-user', password: 'fixture-password' } }
+    const { source, fetcher } = mocked([
+      new Response(JSON.stringify({ access_token: 'old', refresh_token: 'refresh', expires_in: 900 })),
+      new Response('', { status: 401 }),
+      new Response(JSON.stringify({ access_token: 'new', expires_in: 900 })),
+      ok({ data: [title], total: 1 }),
+      ok({ baseUrl: 'https://node.example', chapter: { hash: 'abcdef', data: ['1.jpg'], dataSaver: ['1.jpg'] } }),
+      new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/jpeg' } }),
+      new Response(''),
+      new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/jpeg' } })
+    ])
+    expect((await source.search({}, credentials)).results).toHaveLength(1)
+    expect(fetcher.mock.calls[1][1]).toMatchObject({ headers: { Authorization: 'Bearer old' }, redirect: 'error' })
+    expect(fetcher.mock.calls[3][1]).toMatchObject({ headers: { Authorization: 'Bearer new' }, redirect: 'error' })
+    await source.asset({ url: `https://api.mangadex.org/at-home/server/${chapterId}#inkrail-page=0` }, credentials)
+    await source.asset({ url: `https://uploads.mangadex.org/covers/${mangaId}/cover.jpg` }, credentials)
+    for (const [, init] of fetcher.mock.calls.slice(4)) expect(new Headers(init.headers).has('Authorization')).toBe(false)
+    expect(new URLSearchParams(fetcher.mock.calls[2][1].body).get('grant_type')).toBe('refresh_token')
+  })
+
   it('uses paginated official API queries and language/rating settings', () => {
     const url = searchUrl({ query: 'test & title', page: 2, sort: 'popular', status: 'completed' }, { config: { language: 'id', rating: 'safe' } })
     expect(url.origin).toBe('https://api.mangadex.org')

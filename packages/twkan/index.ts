@@ -1,15 +1,20 @@
-import { searchTwkan, fetchTwkanMetadata, fetchTwkanDirectory } from '../../src/sources'
+import { fetchTwkanMetadata, fetchTwkanDirectory } from '../../src/sources'
+import { catalog } from './catalog'
 import { parseTwkanChapter, parseTwkanNovelId } from '../../src/parsers/twkan'
 import { fetchHtml } from '../../src/transport'
 import { asset } from '../../src/asset'
-import { openManualTwkanSession, manualTwkanStatus } from '../../src/browser'
+import { openManualTwkanSession, manualTwkanStatus, closeManualTwkanSession, hasManualTwkanWindow } from '../../src/browser'
 export default {
- search: ({ query = '', page = 1 }) => searchTwkan(query, page),
- browse: ({ query = '', page = 1 }) => searchTwkan(query, page),
+ search: catalog,
+ browse: catalog,
  metadata: ({ id }) => fetchTwkanMetadata(id),
  chapters: async ({ id }) => (await fetchTwkanDirectory(id)).parsed,
- chapter: async ({ url }) => parseTwkanChapter((await fetchHtml(url)).html),
+ chapter: async ({ url }) => parseTwkanChapter((await fetchHtml(url, { forceBrowser: hasManualTwkanWindow(), timeout: 12_000 })).html),
  resolve: ({ url }) => ({ id: parseTwkanNovelId(url) }),
- browser: ({ action }) => action === 'open' ? openManualTwkanSession() : manualTwkanStatus(),
+ browser: ({ action, verificationUrl }) => {
+   if (action === 'open') return openManualTwkanSession(verificationUrl)
+   if (action === 'close') return closeManualTwkanSession()
+   return manualTwkanStatus()
+ },
  asset
 }

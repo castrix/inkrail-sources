@@ -39,6 +39,23 @@ describe('TWKAN adapter', () => {
     ])).toEqual(['第一段。', '第二段」', '第三段。'])
   })
 
+  const post = (body:string) => '<h1>Test</h1><div class="txtnav">2026-12-12 作者：李<div id="txtcontent0">' + body + '</div></div><a href="/txt/42/9">Previous</a>'
+  it('saves complete short announcements and single-paragraph notes', () => {
+    expect(parseTwkanChapter(post('請假一天<canvas></canvas>')).paragraphs).toEqual(['請假一天'])
+    expect(parseTwkanChapter(post('今天休息。<br>明天見！')).paragraphs).toHaveLength(2)
+  })
+  it('distinguishes publisher restrictions from browser verification', () => {
+    for (const body of ['出於版權保護，本章暫不支持網頁閱讀','出于版权保护，本章暂不支持网页阅读。']) {
+      expect(() => parseTwkanChapter(post(body))).toThrow(expect.objectContaining({code:'CHAPTER_UNAVAILABLE'}))
+    }
+  })
+  it('rejects empty, broken, login and loading placeholders', () => {
+    for (const body of ['', '載入中…', '請先登入', '本章不存在', '<a href="/login">請登錄</a>','<script>abc</script>','…']) {
+      expect(() => parseTwkanChapter(post(body))).toThrow('unexpectedly short')
+    }
+    expect(() => parseTwkanChapter('<h1>Test</h1><div id="txtcontent0">請假一天</div>')).toThrow('unexpectedly short')
+  })
+
   it('classifies announcements without discarding them', () => {
     expect(classifyTwkanChapter('月末總結+月票抽獎')).toBe('ANNOUNCEMENT')
     expect(classifyTwkanChapter('第十二章 新形象')).toBe('MAIN')

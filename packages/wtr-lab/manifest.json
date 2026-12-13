@@ -1,0 +1,91 @@
+{
+  "id": "wtr-lab",
+  "name": "WTR-LAB",
+  "version": "1.0.0",
+  "protocol": 1,
+  "entry": "index.mjs",
+  "mediaType": "NOVEL",
+  "contentRating": "SAFE",
+  "language": "en",
+  "sourceLanguage": "en",
+  "baseUrl": "https://wtr-lab.com",
+  "icon": "WT",
+  "capabilities": [
+    "search",
+    "browse",
+    "asset",
+    "resolve",
+    "chapters",
+    "chapter",
+    "browser"
+  ],
+  "filters": [
+    {
+      "key": "sort",
+      "label": "Sort by",
+      "type": "select",
+      "default": "weekly-views",
+      "options": ["weekly-views", "daily-views", "monthly-views", "recently-added", "last-updated", "rating", "weighted-rating", "reviews", "chapters", "name"]
+    },
+    {
+      "key": "order",
+      "label": "Order",
+      "type": "select",
+      "default": "descending",
+      "options": ["descending", "ascending"]
+    },
+    {
+      "key": "genre",
+      "label": "Genre",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "Action", "Adult", "Adventure", "Comedy", "Drama", "Ecchi", "Erciyuan", "Fan Fiction", "Fantasy", "Game", "Gender Bender", "Harem", "Historical", "Horror", "Josei", "Martial Arts", "Mature", "Mecha", "Military", "Mystery", "Psychological", "Romance", "School Life", "Sci-Fi", "Seinen", "Shoujo", "Shoujo Ai", "Shounen", "Shounen Ai", "Slice Of Life", "Smut", "Sports", "Supernatural", "Tragedy", "Urban Life", "Wuxia", "Xianxia", "Xuanhuan", "Yaoi", "Yuri"]
+    },
+    {
+      "key": "excludeGenre",
+      "label": "Exclude genre",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "Action", "Adult", "Adventure", "Comedy", "Drama", "Ecchi", "Erciyuan", "Fan Fiction", "Fantasy", "Game", "Gender Bender", "Harem", "Historical", "Horror", "Josei", "Martial Arts", "Mature", "Mecha", "Military", "Mystery", "Psychological", "Romance", "School Life", "Sci-Fi", "Seinen", "Shoujo", "Shoujo Ai", "Shounen", "Shounen Ai", "Slice Of Life", "Smut", "Sports", "Supernatural", "Tragedy", "Urban Life", "Wuxia", "Xianxia", "Xuanhuan", "Yaoi", "Yuri"]
+    },
+    {
+      "key": "status",
+      "label": "Publication status",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "ongoing", "completed", "hiatus"]
+    },
+    {
+      "key": "minChapters",
+      "label": "Minimum chapters",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "50", "100", "200", "500", "1000", "2000"]
+    },
+    {
+      "key": "minRating",
+      "label": "Minimum rating",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "3", "3.5", "4", "4.3", "4.5", "4.8"]
+    },
+    {
+      "key": "minReviews",
+      "label": "Minimum reviews",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "5", "10", "20", "50", "100"]
+    },
+    {
+      "key": "tag",
+      "label": "Tag",
+      "type": "text"
+    },
+    {
+      "key": "excludeTag",
+      "label": "Exclude tag",
+      "type": "text"
+    }
+  ],
+  "settings": []
+}

@@ -1,0 +1,76 @@
+{
+  "id": "novelping",
+  "name": "NovelPing",
+  "version": "1.1.1",
+  "protocol": 1,
+  "entry": "index.mjs",
+  "mediaType": "NOVEL",
+  "contentRating": "SAFE",
+  "language": "en",
+  "sourceLanguage": "en",
+  "baseUrl": "https://novelping.com",
+  "icon": "NP",
+  "capabilities": [
+    "search",
+    "browse",
+    "asset",
+    "chapters",
+    "chapter",
+    "resolve"
+  ],
+  "filters": [
+    {
+      "key": "sort",
+      "label": "Sort by",
+      "type": "select",
+      "default": "last-updated",
+      "options": ["last-updated", "recently-added", "most-viewed", "popular-this-week", "top-rated", "most-chapters"]
+    },
+    {
+      "key": "status",
+      "label": "Publication status",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "ongoing", "completed"]
+    },
+    {
+      "key": "genre",
+      "label": "Genre",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "Action", "Adult", "Adventure", "Comedy", "Drama", "Eastern", "Ecchi", "Fan-Fiction", "Fantasy", "Game", "Gender Bender", "General", "Harem", "Historical", "Horror", "Isekai", "Josei", "LGBT+", "LitRPG", "Magic", "Magical Realism", "Martial Arts", "Mature", "Mecha", "Military", "Movies", "Mystery", "Psychological", "Realistic", "Reincarnation", "Romance", "School Life", "Sci-Fi", "Seinen", "Shoujo", "Shoujo Ai", "Shounen", "Shounen Ai", "Slice of Life", "Smut", "Sports", "Supernatural", "System", "Thriller", "Tragedy", "Urban", "Wuxia", "Xianxia", "Xuanhuan", "Yaoi", "Yuri"]
+    },
+    {
+      "key": "excludeGenre",
+      "label": "Exclude genre",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "Action", "Adult", "Adventure", "Comedy", "Drama", "Eastern", "Ecchi", "Fan-Fiction", "Fantasy", "Game", "Gender Bender", "General", "Harem", "Historical", "Horror", "Isekai", "Josei", "LGBT+", "LitRPG", "Magic", "Magical Realism", "Martial Arts", "Mature", "Mecha", "Military", "Movies", "Mystery", "Psychological", "Realistic", "Reincarnation", "Romance", "School Life", "Sci-Fi", "Seinen", "Shoujo", "Shoujo Ai", "Shounen", "Shounen Ai", "Slice of Life", "Smut", "Sports", "Supernatural", "System", "Thriller", "Tragedy", "Urban", "Wuxia", "Xianxia", "Xuanhuan", "Yaoi", "Yuri"]
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "English", "Chinese", "Japanese", "Korean"]
+    },
+    {
+      "key": "minChapters",
+      "label": "Minimum chapters",
+      "type": "select",
+      "default": "all",
+      "options": ["all", "50", "100", "200", "500", "1000", "2000"]
+    },
+    {
+      "key": "author",
+      "label": "Author",
+      "type": "text"
+    },
+    {
+      "key": "tag",
+      "label": "Tag",
+      "type": "text"
+    }
+  ],
+  "settings": []
+}

@@ -1,64 +1,35 @@
-import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { chromium, type BrowserContext, type Page } from 'playwright'
-import { dataRoot } from './storage'
-import { scraperProxyUrl } from './scraper-dns'
+import { createSourceBrowser } from './source-browser'
 import { sourceRateLimitError } from './source-rate-limit'
 
-type ManualBrowserState = {
-  status: 'CLOSED' | 'OPENING' | 'READY' | 'VERIFICATION_REQUIRED' | 'ERROR'
-  url: string | null
-  title: string | null
-  message: string | null
-  checkedAt: string
-}
-
-const globalBrowser = globalThis as unknown as {
-  twkanContext?: BrowserContext
-  twkanHeadful?: boolean
-  twkanManualPage?: Page
-  twkanManualState?: ManualBrowserState
-}
-
-function state(status: ManualBrowserState['status'], values: Partial<ManualBrowserState> = {}): ManualBrowserState {
-  const next = { status, url: null, title: null, message: null, checkedAt: new Date().toISOString(), ...values }
-  globalBrowser.twkanManualState = next
-  return next
-}
-
-async function requiresVerification(page: Page, title: string) {
-  if (/Just a moment|Attention Required|Verify you are human|captcha/i.test(title)) return true
-  const challengeSelectors = ['#challenge-running', '.cf-chl-widget', '.cf-turnstile', 'iframe[src*="challenges.cloudflare.com"]']
-  for (const selector of challengeSelectors) {
-    if (await page.locator(selector).first().isVisible().catch(() => false)) return true
+export function twkanVerificationPage(hint?: string) {
+  if (typeof hint === 'string' && URL.canParse(hint)) {
+    const url = new URL(hint)
+    if (url.origin === 'https://twkan.com' && !url.username && !url.password && /^\/txt\/\d+\/\d+\/?$/.test(url.pathname)) {
+      return url.origin + url.pathname
+    }
   }
-  return page.getByText(/Verify you are human|checking your browser|complete the security check/i).first().isVisible().catch(() => false)
+  return 'https://twkan.com/'
 }
 
-async function context(headless: boolean) {
-  if (globalBrowser.twkanContext && globalBrowser.twkanHeadful === !headless) return globalBrowser.twkanContext
-  if (globalBrowser.twkanContext) await globalBrowser.twkanContext.close().catch(() => undefined)
-  const profileName = (process.env.INKRAIL_BROWSER_PROFILE || 'twkan').replace(/[^a-zA-Z0-9_-]/g, '_')
-  const profile = resolve(dataRoot(), 'browser-profiles', profileName)
-  await mkdir(profile, { recursive: true })
-  const proxyUrl = await scraperProxyUrl()
-  globalBrowser.twkanContext = await chromium.launchPersistentContext(profile, {
-    headless,
-    viewport: { width: 1280, height: 900 },
-    locale: 'zh-TW',
-    ...(proxyUrl ? { proxy: { server: proxyUrl } } : {})
-  })
-  globalBrowser.twkanContext.on('close', () => {
-    globalBrowser.twkanContext = undefined
-    globalBrowser.twkanManualPage = undefined
-    state('CLOSED', { message: 'The Windows browser session is closed.' })
-  })
-  globalBrowser.twkanHeadful = !headless
-  return globalBrowser.twkanContext
-}
+const session = createSourceBrowser({
+  name:'twkan', locale:'zh-TW', verificationPage:twkanVerificationPage,
+  async ready(page, target) {
+    if (!target.includes('/txt/')) return true
+    const current = new URL(page.url())
+    return current.origin + current.pathname === target && !!await page.locator('#txtcontent0').count()
+  }
+})
+
+export const hasManualTwkanWindow = session.hasManualWindow
+export const openManualTwkanSession = session.open
+export const closeManualTwkanSession = session.close
+export const manualTwkanStatus = session.status
 
 export async function fetchRendered(url: string, expandDirectory = false) {
-  const browser = await context(true)
+  const browser = await session.context(true)
+  if (hasManualTwkanWindow() && (await manualTwkanStatus()).status === 'VERIFICATION_REQUIRED') {
+    throw new Error('WAITING_FOR_ACCESS')
+  }
   const page = await browser.newPage()
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
@@ -81,7 +52,7 @@ export async function fetchRendered(url: string, expandDirectory = false) {
 }
 
 export async function fetchRenderedBinary(url: string, headers: Record<string, string> = {}) {
-  const browser = await context(true)
+  const browser = await session.context(true)
   const response = await browser.request.get(url, { headers, timeout: 45_000 })
   if (response.status() === 429) throw sourceRateLimitError(response.headers()['retry-after'] || null)
   if (!response.ok()) throw new Error(`Browser asset download returned HTTP ${response.status()}`)
@@ -89,40 +60,11 @@ export async function fetchRenderedBinary(url: string, headers: Record<string, s
 }
 
 export async function fetchRenderedText(url: string, headers: Record<string, string> = {}) {
-  const browser = await context(true)
+  const browser = await session.context(true)
   const response = await browser.request.get(url, { headers, timeout: 45_000 })
   if (response.status() === 429) throw sourceRateLimitError(response.headers()['retry-after'] || null)
   const text = await response.text()
   if (!response.ok()) throw new Error(`Browser source request returned HTTP ${response.status()}`)
   if (/Just a moment|Attention Required|Verify you are human|captcha/i.test(text)) throw new Error('WAITING_FOR_ACCESS')
   return text
-}
-
-export async function openManualTwkanSession(url = 'https://twkan.com/') {
-  state('OPENING', { url, message: 'Opening the persistent browser on the Windows host.' })
-  try {
-    const browser = await context(false)
-    const pages = browser.pages()
-    const page = globalBrowser.twkanManualPage && !globalBrowser.twkanManualPage.isClosed() ? globalBrowser.twkanManualPage : pages[0] || await browser.newPage()
-    globalBrowser.twkanManualPage = page
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
-    await page.bringToFront()
-    return manualTwkanStatus()
-  } catch (error) {
-    return state('ERROR', { url, message: error instanceof Error ? error.message : String(error) })
-  }
-}
-
-export async function manualTwkanStatus(): Promise<ManualBrowserState> {
-  const page = globalBrowser.twkanManualPage
-  if (!page || page.isClosed()) return state('CLOSED', { message: 'The persistent TWKAN browser is not open.' })
-  try {
-    const [url, title] = await Promise.all([Promise.resolve(page.url()), page.title()])
-    if (await requiresVerification(page, title)) {
-      return state('VERIFICATION_REQUIRED', { url, title, message: 'TWKAN requires CAPTCHA or browser verification on the Windows host.' })
-    }
-    return state('READY', { url, title, message: 'The persistent TWKAN browser is ready on the Windows host.' })
-  } catch (error) {
-    return state('ERROR', { message: error instanceof Error ? error.message : String(error) })
-  }
 }

@@ -1,41 +1,46 @@
-# Install source extensions in Inkrail Open
+# Install and update Inkrail sources
 
-Open **Extensions** in your running Inkrail Open app. Under **Add repository**, enter:
+1. Sign in as the owner and open **Browse → Extensions → +** in Inkrail Open.
+2. Choose **Inkrail sources** or paste the index address below and select **Add**.
+3. Check the publisher fingerprint and confirm **Trust and add**. A signed index identifies the publisher and binds each package to a checksum. Its code runs with the host’s permissions.
+4. Return to **Extensions**. Select **Install** beside a source, then open it under **Sources**. You can install and update sources while the app is running.
 
-**Repository index URL**
+<img src="images/repositories.webp" width="238" alt="Repository management"> <img src="images/extensions.webp" width="238" alt="Installing individual packages">
+
+## Index URL
 
 ```text
 https://raw.githubusercontent.com/castrix/inkrail-sources/main/repository/index.json
 ```
 
-**Publisher SHA-256 fingerprint**
+## Publisher fingerprint
 
 ```text
 cfc683ef1fc8e8504bbdb899ba839116eb6deb120b7aa07e18ca91bf1f624436
 ```
 
-1. Compare the fingerprint with the one published in this repository, then check **I trust this publisher**. Extensions execute code on your computer.
-2. Select **Add repository**. Its available packages appear below the Installed section.
-3. Select **Install** beside **MangaDex** or **TWKAN**.
-4. Under **Installed**, select **Browse**. No application rebuild or restart is needed.
+## Check for updates
 
-The two `example-*` packages are synthetic demos, not website catalogs. The dedicated adult adapters are excluded from this public repository. MangaDex is classified as a non-adult source and appears without enabling adult-source visibility. Its maximum content rating setting controls which titles are returned. See [MangaDex configuration](../packages/mangadex/README.md).
+Use **Update** next to the repository or **Update all** to refresh the listings. Apply package updates in **Browse → Extensions**. **Delete** removes the repository connection. Installed sources, settings and saved books remain available.
 
-Paste the **index.json URL**, not the GitHub repository homepage, a website URL such as mangadex.org, a package's source file, or a Tachiyomi APK link. The index provides signed metadata and download URLs for the compatible `.inkrail.json` packages.
+If the publisher differs from the one recorded at installation, stop and verify the key. An earlier locally signed copy cannot receive updates from a different publisher under the same source ID. Back up your data before changing a local installation. Never replace a trusted fingerprint to dismiss a warning.
 
-For updates, select **Check for updates** beside the repository name, then **Update** on the package. Optional browser-based sources may require **Settings > Install browser support** in the Windows tray. An extension install does not download books automatically.
+If a source is missing after installation, check language and visibility filters. For site-specific access, see the [source guide](README.md).
 
-If adding the repository fails, check that the entire URL and fingerprint were copied, and that your computer can access `raw.githubusercontent.com`. If browsing MangaDex fails afterward, see its network troubleshooting notes; installing an extension does not bypass an ISP block.
+## Prepare the official catalog
 
-## Maintainers: update the public catalog
-
-Use the persistent publisher key in the ignored local `.keys/publisher.pem` (or your secure backup). Never commit this key. Keep a secure backup: replacing it changes the publisher fingerprint and breaks existing trust.
-
-Set `INKRAIL_SIGNING_KEY` to that key and `INKRAIL_RELEASE_BASE_URL` to `https://raw.githubusercontent.com/castrix/inkrail-sources/main/repository/`, then run:
+Run these commands from a clean checkout using the same trusted Ed25519 publisher key. Store the private PEM outside tracked files. Set `INKRAIL_SIGNING_KEY` to its path and `INKRAIL_RELEASE_BASE_URL` to `https://raw.githubusercontent.com/castrix/inkrail-sources/main/repository/`.
 
 ```sh
+npm ci
+npx playwright install chromium
+npm test
 npm run build
-node scripts/publish-catalog.mjs
+npm run prepare:catalog
+npm run verify
+npm run check:public
 ```
 
-Review and commit the public `repository/` files, then push. The preparation script verifies signatures, checksums, the public package list, and immutable package versions. Bump the package version before changing an already published bundle. Keep old versioned package files available. Only signed public artifacts belong in `repository/`; local adapters and private configuration stay excluded.
+`prepare:catalog` validates the existing publisher pin, index signature, public allowlist, manifest contents, URLs and package hashes before copying anything to `repository/`. It rejects a new bundle that would replace an existing version. Increment the package version for each changed bundle. Retain previously released files for existing clients.
+
+Review the staged public files and verify again from a clean checkout. These commands prepare local files only. Publishing the repository is a separate step.

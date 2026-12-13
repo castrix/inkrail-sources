@@ -48,6 +48,10 @@ export function twkanSearchUrl(query: string, page = 1) {
 }
 
 export function parseTwkanSearch(html: string): SourceNovelSummary[] {
+  return parseTwkanPage(html, 1).results
+}
+
+export function parseTwkanPage(html: string, page: number) {
   const $ = cheerio.load(html)
   const results: SourceNovelSummary[] = []
   const seen = new Set<string>()
@@ -63,6 +67,7 @@ export function parseTwkanSearch(html: string): SourceNovelSummary[] {
     const titleOriginal = bookLink.text().replace(/\s+/g, ' ').trim() || item.find('img').first().attr('alt')?.trim() || ''
     if (!titleOriginal) return
     const labels = item.find('.labelbox label').map((__, label) => $(label).text().trim()).get()
+    const statusOnly = labels.length === 2 && /^(連載|全本|完結)$/.test(labels[1])
     const image = item.find('img').first()
     const cover = image.attr('data-src') || image.attr('src') || null
     seen.add(match[1])
@@ -72,14 +77,18 @@ export function parseTwkanSearch(html: string): SourceNovelSummary[] {
       sourceUrl: `https://twkan.com/book/${match[1]}.html`,
       titleOriginal,
       author: labels[0] || null,
-      category: labels[1] || null,
-      sourceStatus: labels[2] || null,
+      category: statusOnly ? null : labels[1] || null,
+      sourceStatus: (statusOnly ? labels[1] : labels[2]) || null,
       description: item.find('ol').first().text().replace(/\s+/g, ' ').trim() || null,
       coverUrl: cover ? new URL(cover, 'https://twkan.com').href : null
     })
   })
 
-  return results
+  const hasNext = $('.pagelink a[href]').toArray().some(link => {
+    const end = $(link).attr('href')?.match(/[\/_](\d+)\.html(?:[?#].*)?$/)
+    return end && Number(end[1]) > page
+  })
+  return { results, hasNext, hasList: !!$('.pagelink').length }
 }
 
 export function classifyTwkanChapter(title: string): ChapterReference['kind'] {
@@ -155,11 +164,26 @@ export function parseTwkanChapter(html: string): ScrapedChapter {
     .split(/\n+/)
   )
 
-  if (paragraphs.length < 2 || paragraphs.join('').length < 80) {
-    throw new Error('TWKAN chapter content was unexpectedly short')
-  }
+  const text = paragraphs.join('')
   const pageText = $.root().text()
   const metaMatch = pageText.match(/(20\d{2}-\d{2}-\d{2})(?:\s+\d{2}:\d{2}:\d{2})?\s*作者[：:]\s*([^\n]+)/)
+  // The directory includes entries the publisher explicitly withholds from
+  // web readers. That notice is neither a chapter nor a browser challenge.
+  const compact = text.replace(/[\p{P}\s]/gu, '')
+  if (/^(?:出[於于]版[權权]保[護护])?本章(?:[暫暂]不支持|不支援)[網网][頁页][閱阅][讀读]$/u.test(compact)) {
+    throw Object.assign(new Error('The source does not offer this chapter for web reading.'), {
+      code: 'CHAPTER_UNAVAILABLE', statusCode: 422
+    })
+  }
+  if (paragraphs.length < 2 || text.length < 80) {
+    // A complete author announcement can be just four characters. Only
+    // relax the length check on a full chapter page with normal navigation.
+    const fullPage = metaMatch && content.closest('.txtnav').length && $('a[href*="/txt/"]').length
+    const placeholder = /^(?:正在)?(?:加載中|加载中|載入中|讀取中|請稍候|请稍候|請稍後|请稍后|loading)|(?:請|请)(?:先)?(?:登[入錄录]|驗證|验证|訂閱|订阅|購買|购买)|(?:本章|章節|章节).{0,8}(?:無法|无法|已刪除|已删除|不存在|尚未|未更新|維護|维护|屏蔽|暫無|暂无|不支持)|verify you are human|access denied|captcha/i.test(compact)
+    if (!fullPage || !/[\p{L}\p{N}]/u.test(compact) || placeholder || content.find('a, form, input').length) {
+      throw new Error('TWKAN chapter content was unexpectedly short')
+    }
+  }
   return {
     titleOriginal,
     paragraphs,

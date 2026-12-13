@@ -110,3 +110,15 @@ export async function scraperDnsStatus() {
   const state = await globalDns.inkrailScraperDns
   return { enabled: true, mode: 'dns-over-https', resolverServers: state.resolverServers, cacheEntries: state.cache.size, proxyPort: state.port }
 }
+
+
+// Return the same addresses used by the source transport so callers can pin a
+// public image request to a validated address without a second DNS lookup.
+export async function sourceIpv4Addresses(host: string): Promise<string[]> {
+  if (process.env.SCRAPER_DNS_ENABLED === 'false') {
+    const { lookup } = await import('node:dns/promises')
+    return (await lookup(host, { family: 4, all: true })).map(record => record.address)
+  }
+  await scraperProxyUrl()
+  return resolveHost(await globalDns.inkrailScraperDns!, host)
+}

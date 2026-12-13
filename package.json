@@ -1,6 +1,6 @@
 {
   "name": "inkrail-sources",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
+    "prepare:catalog": "node scripts/publish-catalog.mjs",
+    "verify": "node scripts/verify-catalog.mjs",
     "check:public": "node scripts/check-public.mjs",
     "serve": "node scripts/serve.mjs"
   },
