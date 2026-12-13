@@ -14,3 +14,27 @@ jobs:
       - run: npm test
       - run: npm run check:public
       - run: npm run verify
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Package the signed catalog and source tree
+        run: node scripts/package-release.mjs
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" work/release/*.zip work/release/SHA256SUMS.txt \
+            --verify-tag --title "Inkrail Sources $GITHUB_REF_NAME" "${args[@]}"
