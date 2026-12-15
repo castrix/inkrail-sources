@@ -1,7 +1,7 @@
 {
   "id": "twkan",
   "name": "TWKAN",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "protocol": 1,
   "entry": "index.mjs",
   "mediaType": "NOVEL",

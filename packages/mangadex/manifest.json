@@ -1,7 +1,7 @@
 {
   "id": "mangadex",
   "name": "MangaDex",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "protocol": 1,
   "entry": "index.mjs",
   "mediaType": "MANGA",

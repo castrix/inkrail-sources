@@ -41,7 +41,7 @@ export async function request(href: string, signal?: AbortSignal) {
         return new Response(new Uint8Array(await saved.body()))
       } finally { await saved.dispose() }
     }
-    if (!response.ok) throw Error('WTR-LAB returned HTTP ' + response.status)
+    if (!response.ok) throw Object.assign(Error('WTR-LAB returned HTTP ' + response.status),{ statusCode:response.status })
     return response
   }
   throw Error('Too many WTR-LAB redirects.')

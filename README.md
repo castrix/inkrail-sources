@@ -2,7 +2,7 @@
 
 Installable sources for [Inkrail Open](https://github.com/castrix/inkrail-open). Each source has its own version and can be updated while Inkrail is running.
 
-[Install a source](docs/importing.md) · [Source guide](docs/README.md) · [Write an extension](https://github.com/castrix/inkrail-open/blob/main/docs/extensions.md)
+[v1.0.0 release notes](docs/releases/v1.0.0.md) · [Install a source](docs/importing.md) · [Source guide](docs/README.md) · [Write an extension](https://github.com/castrix/inkrail-open/blob/main/docs/extensions.md)
 
 <img src="docs/images/browse.webp" width="238" alt="Browse by source in Inkrail"> <img src="docs/images/extensions.webp" width="238" alt="Installed and available Inkrail extensions"> <img src="docs/images/repositories.webp" width="238" alt="Manage a signed repository">
 

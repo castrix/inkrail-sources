@@ -2,7 +2,21 @@ import { parseTwkanIndex, parseTwkanLanding } from './parsers/twkan'
 import type { NovelMetadata, ParsedIndex } from './parsers/types'
 import { fetchHtml } from './transport'
 
-export async function fetchTwkanMetadata(novelId: string): Promise<NovelMetadata> {
+const directTitles = new Map<string, { until:number, value:NovelMetadata }>()
+export async function fetchTwkanMetadata(novelId: string, landing?:string, refresh = false): Promise<NovelMetadata> {
+  // A one-result search redirects to the actual book page. Parse it once
+  // and let the subsequent open reuse that same validated record.
+  if (landing) {
+    try {
+      const value = parseTwkanLanding(landing, novelId)
+      directTitles.set(novelId,{until:Date.now()+45_000,value})
+      if (directTitles.size > 24) directTitles.delete(directTitles.keys().next().value!)
+      return value
+    } catch { /* An incomplete search response still needs the normal landing page. */ }
+  }
+  const prior = directTitles.get(novelId)
+  if (!refresh && prior && prior.until > Date.now()) return prior.value
+  directTitles.delete(novelId)
   const landingUrl = `https://twkan.com/book/${novelId}.html`
   let response = await fetchHtml(landingUrl)
   try {

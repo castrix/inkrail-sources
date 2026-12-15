@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import { isIP, connect, type Socket } from 'node:net'
 
 type CacheEntry = { addresses: string[], expiresAt: number }
-type ProxyState = { server: Server, url: string, port: number, resolverServers: string[], cache: Map<string, CacheEntry> }
+type ProxyState = { server: Server, url: string, port: number, resolverServers: string[], cache: Map<string, CacheEntry>, pending: Map<string, Promise<string[]>> }
 
 const globalDns = globalThis as unknown as { inkrailScraperDns?: Promise<ProxyState> }
 
@@ -27,6 +27,14 @@ async function resolveHost(state: ProxyState, host: string) {
   const key = host.toLowerCase()
   const cached = state.cache.get(key)
   if (cached && cached.expiresAt > Date.now()) return cached.addresses
+  const pending = state.pending.get(key)
+  if (pending) return pending
+  const lookup = resolveUncached(state, key).finally(() => state.pending.delete(key))
+  state.pending.set(key, lookup)
+  return lookup
+}
+
+async function resolveUncached(state: ProxyState, key: string) {
   let lastError: unknown
   for (const server of state.resolverServers) {
     try {
@@ -37,14 +45,14 @@ async function resolveHost(state: ProxyState, host: string) {
       const payload = await response.json() as { Status?: number, Answer?: Array<{ type?: number, TTL?: number, data?: string }> }
       if (payload.Status !== 0) throw new Error(`DNS-over-HTTPS returned DNS status ${payload.Status}`)
       const records = (payload.Answer || []).filter(record => record.type === 1 && record.data && isIP(record.data) === 4)
-      if (!records.length) throw new Error(`DNS-over-HTTPS returned no IPv4 addresses for ${host}`)
+      if (!records.length) throw new Error(`DNS-over-HTTPS returned no IPv4 addresses for ${key}`)
       const ttl = Math.max(0, Math.min(300, ...records.map(record => record.TTL ?? 60)))
       const addresses = records.map(record => record.data!)
       state.cache.set(key, { addresses, expiresAt: Date.now() + ttl * 1000 })
       return addresses
     } catch (error) { lastError = error }
   }
-  throw lastError instanceof Error ? lastError : new Error(`Inkrail DNS could not resolve ${host}`)
+  throw lastError instanceof Error ? lastError : new Error(`Inkrail DNS could not resolve ${key}`)
 }
 
 function openSocket(addresses: string[], port: number) {
@@ -71,7 +79,7 @@ async function startProxy(): Promise<ProxyState> {
     response.writeHead(501, { 'content-type': 'text/plain' })
     response.end('Inkrail DNS proxy accepts HTTPS CONNECT requests only.')
   })
-  const state = { server, url: '', port: 0, resolverServers, cache }
+  const state = { server, url: '', port: 0, resolverServers, cache, pending: new Map<string, Promise<string[]>>() }
   server.on('connect', (request, client, head) => {
     client.on('error', () => undefined)
     const target = authority(request.url || '')

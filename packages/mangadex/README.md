@@ -6,7 +6,8 @@ MangaDex API v5 adapter for Inkrail protocol v1, with public access and optional
 
 - Search and browse with pagination; latest-uploaded, popular, rating, or alphabetical order; publication-status filtering.
 - Localized titles/descriptions, author relationships, covers, and tags.
-- Complete chapter-feed pagination for the selected language, flattened into Inkrail's ordered manga page list. Non-hosted/external chapters and empty uploads are skipped. Numbered duplicate scanlations are reduced to the oldest available release for the same volume/chapter/language. Unnumbered chapters retain distinct IDs.
+- Complete chapter-feed pagination for the selected language, flattened into Inkrail's ordered manga page list. The page list skips empty uploads and releases hosted by publishers. Numbered duplicate scanlations are reduced to the oldest available release for the same volume/chapter/language. Unnumbered chapters retain distinct IDs.
+- When MangaDex has no hosted chapters in your chosen language, the title still opens. Inkrail lists any publisher links and offers editions with hosted pages under **Read in Inkrail**. Selecting an edition keeps your default language and existing library entries unchanged. Publisher links open outside Inkrail and are unavailable for download.
 - Original and data-saver images. Stable chapter UUID/page locators resolve through MangaDex@Home when read, so stored downloads do not rely on expiring CDN URLs. Failed image nodes are refreshed once. Volunteer image-node load outcomes are reported to MangaDex as required by its API documentation; reports contain image URL, outcome, byte count, timing, and cache status, never credentials.
 - Per-process API pacing, MangaDex@Home pacing, cancellation, bounded image responses, and rate-limit cooldown errors.
 

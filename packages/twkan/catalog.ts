@@ -22,9 +22,9 @@ export async function catalog({ query = '', page = 1, sort = '', category = 'all
   const term = query.trim()
   const url = term ? twkanSearchUrl(term, page) : rankingUrl(sort, category, status, page)
   const { html, finalUrl } = await fetchHtml(url)
-  const direct = finalUrl?.match(/\/book\/(\d+)\.html/)?.[1]
+  const direct = finalUrl?.match(/^https:\/\/(?:www\.)?twkan\.com\/book\/(\d+)\.html(?:[?#]|$)/)?.[1]
   const parsed = parseTwkanPage(html, page)
-  const items = direct ? [await fetchTwkanMetadata(direct)] : parsed.results
+  const items = direct ? [await fetchTwkanMetadata(direct, html)] : parsed.results
   if (!term && !items.length && !parsed.hasList && category === 'all' && status === 'all' && page === 1) throw new Error('TWKAN did not return a ranking list.')
   // Search has its own order. Apply the two facets to its returned matches while
   // keeping its next-page link, even if this particular page has no matches.

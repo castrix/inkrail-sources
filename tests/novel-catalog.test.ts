@@ -3,6 +3,18 @@ import { catalogUrl } from '../packages/novelping'
 import novelping from '../packages/novelping'
 import { catalog, rankingUrl } from '../packages/twkan/catalog'
 import { fetchHtml } from '../src/transport'
+import { fetchTwkanMetadata } from '../src/sources'
+
+it('reuses a direct TWKAN search landing until a manual refresh',async () => {
+  const html = '<div class="bookbox"><div class="booknav2"><h1>Atlas</h1><p>作者：Lin</p><p>分類：玄幻奇幻</p><p>202.39萬字 | 連載</p></div></div>'
+  vi.mocked(fetchHtml).mockResolvedValue({html,finalUrl:'https://twkan.com/book/333.html',transport:'impit'})
+  const list = await catalog({query:'Atlas'})
+  expect(list.results[0].titleOriginal).toBe('Atlas')
+  expect((await fetchTwkanMetadata('333')).titleOriginal).toBe('Atlas')
+  expect(fetchHtml).toHaveBeenCalledOnce()
+  await fetchTwkanMetadata('333',undefined,true)
+  expect(fetchHtml).toHaveBeenCalledTimes(2)
+})
 
 vi.mock('../src/transport', () => ({fetchHtml:vi.fn()}))
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })

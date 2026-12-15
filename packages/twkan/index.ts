@@ -7,7 +7,7 @@ import { openManualTwkanSession, manualTwkanStatus, closeManualTwkanSession, has
 export default {
  search: catalog,
  browse: catalog,
- metadata: ({ id }) => fetchTwkanMetadata(id),
+ metadata: ({ id, forceRefresh }) => fetchTwkanMetadata(id, undefined, forceRefresh),
  chapters: async ({ id }) => (await fetchTwkanDirectory(id)).parsed,
  chapter: async ({ url }) => parseTwkanChapter((await fetchHtml(url, { forceBrowser: hasManualTwkanWindow(), timeout: 12_000 })).html),
  resolve: ({ url }) => ({ id: parseTwkanNovelId(url) }),

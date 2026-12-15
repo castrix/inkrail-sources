@@ -13,8 +13,11 @@ async function impitClient() {
 let activeBinaryRequests = 0
 const binaryWaiters: Array<() => void> = []
 
+// The host admits at most four background downloads per source. Two more
+// slots keep covers and reader thumbnails moving during those downloads.
+const binarySlots = 6
 async function binarySlot() {
-  if (activeBinaryRequests >= 2) await new Promise<void>(resolve => binaryWaiters.push(resolve))
+  if (activeBinaryRequests >= binarySlots) await new Promise<void>(resolve => binaryWaiters.push(resolve))
   else activeBinaryRequests += 1
   return () => {
     const next = binaryWaiters.shift()
@@ -26,7 +29,22 @@ export function looksLikeChallenge(status: number, html: string) {
   return status === 403 || /<title>\s*Just a moment|Verify you are human|id=["']challenge-running|cf-chl-widget|Attention Required!\s*\|\s*Cloudflare/i.test(html)
 }
 
-export async function fetchHtml(url: string, options: { forceBrowser?: boolean, expandDirectory?: boolean, timeout?: number } = {}) {
+// Join identical in-flight reads inside a source process. Once the request
+// settles, refreshes always start a new read. Credentials and rendering options
+// are part of the identity and never persisted or shared across processes.
+function share<T>(pending: Map<string,Promise<T>>, key:string, read:()=>Promise<T>) {
+  const prior = pending.get(key)
+  if (prior) return prior
+  const task = read().finally(() => pending.delete(key))
+  pending.set(key,task)
+  return task
+}
+type HtmlOptions = { forceBrowser?:boolean, expandDirectory?:boolean, timeout?:number }
+const htmlReads = new Map<string,ReturnType<typeof readHtml>>()
+export function fetchHtml(url: string, options: HtmlOptions = {}) {
+  return share(htmlReads, JSON.stringify([url,options]), () => readHtml(url,options))
+}
+async function readHtml(url:string, options:HtmlOptions) {
   if (!options.forceBrowser) {
     try {
       const client = await impitClient()
@@ -37,12 +55,16 @@ export async function fetchHtml(url: string, options: { forceBrowser?: boolean, 
           'accept-language': 'zh-TW,zh;q=0.9,en;q=0.6'
         }
       })
+      if (response.status === 429) throw sourceRateLimitError(response.headers.get('retry-after'))
       const html = await response.text()
       if (response.ok && !looksLikeChallenge(response.status, html)) return { html, transport: 'impit' as const, finalUrl: response.url }
       if (!looksLikeChallenge(response.status, html) && response.status < 500) {
         throw new Error(`Source returned HTTP ${response.status}`)
       }
-    } catch { /* Impit timed out or was blocked; use the browser session. */ }
+    } catch (error) {
+      if (isSourceRateLimit(error)) throw error
+      // A network failure can still use the existing browser session.
+    }
   }
   return { html: await fetchRendered(url, options.expandDirectory), transport: 'browser' as const, finalUrl: url }
 }
@@ -82,7 +104,11 @@ async function fetchBinaryOnce(url: string, headers: Record<string, string>) {
   }
 }
 
-export async function fetchSourceJson<T>(url: string, timeout = 15_000, headers: Record<string, string> = {}): Promise<T> {
+const jsonReads = new Map<string,Promise<unknown>>()
+export function fetchSourceJson<T>(url: string, timeout = 15_000, headers: Record<string, string> = {}): Promise<T> {
+  return share(jsonReads, JSON.stringify([url,timeout,headers]), () => readJson(url,timeout,headers)) as Promise<T>
+}
+async function readJson<T>(url: string, timeout: number, headers: Record<string, string>): Promise<T> {
   try {
     const client = await impitClient()
     const response = await client.fetch(url, { timeout, headers: { accept: 'application/json', ...headers } })
@@ -99,8 +125,11 @@ export async function fetchSourceText(url: string, timeout = 15_000, headers: Re
   try {
     const client = await impitClient()
     const response = await client.fetch(url, { timeout, headers: { accept: 'text/plain,application/javascript,*/*', ...headers } })
+    if (response.status === 429) throw sourceRateLimitError(response.headers.get('retry-after'))
     if (response.ok) return await response.text()
-  } catch { /* Fall through to the persistent browser session. */ }
+  } catch (error) {
+    if (isSourceRateLimit(error)) throw error
+  }
   return fetchRenderedText(url, { accept: 'text/plain,application/javascript,*/*', ...headers })
 }
 
@@ -109,6 +138,7 @@ export async function fetchBinaryRange(url: string, start: number, end: number, 
   try {
     const client = await impitClient()
     const response = await client.fetch(url, { timeout: 15_000, headers: { accept: 'application/octet-stream,*/*', range } })
+    if (response.status === 429) throw sourceRateLimitError(response.headers.get('retry-after'))
     if (response.ok) {
       const body = Buffer.from(await response.arrayBuffer())
       const contentRange = response.headers.get('content-range')
@@ -117,7 +147,7 @@ export async function fetchBinaryRange(url: string, start: number, end: number, 
     }
     throw new Error(`Source range request returned HTTP ${response.status}`)
   } catch (error) {
-    if (!browserFallback) throw error
+    if (!browserFallback || isSourceRateLimit(error)) throw error
     /* Fall through to the persistent browser session. */
   }
   const body = await fetchRenderedBinary(url, { range, accept: 'application/octet-stream,*/*' })

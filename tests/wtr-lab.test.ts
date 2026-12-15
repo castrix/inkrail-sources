@@ -51,6 +51,54 @@ it('validates novel and chapter links and restricts browser handoff to canonical
   expect(fetcher).not.toHaveBeenCalled()
 })
 
+it('starts full ranges with the metadata request, validates changed counts and uses the exact tail', async () => {
+  fetcher.mockResolvedValueOnce(html({series:[{...row,raw_id:713,chapter_count:680}],count:'1'}))
+  await source.browse({page:1})
+  const first:number[] = []
+  let ready = false
+  const ranges:number[][] = []
+  fetcher.mockImplementation(async input=>{
+    const url = new URL(String(input))
+    if (!url.pathname.startsWith('/api/')) {
+      await new Promise(resolve=>setTimeout(resolve,10))
+      ready = true
+      return html({serie:{serie_data:{...row,raw_id:713,chapter_count:243}}})
+    }
+    const start=Number(url.searchParams.get('start')),end=Number(url.searchParams.get('end'))
+    if(!ready) first.push(start)
+    ranges.push([start,end])
+    const length=Math.max(0,Math.min(end,243)-start+1)
+    return Response.json({chapters:Array.from({length},(_,i)=>({order:start+i,id:5000+start+i}))})
+  })
+  const dir = await source.chapters({id:'713'})
+  expect(first).toEqual([1,101,201,301])
+  expect(ranges.at(-1)).toEqual([201,243])
+  expect(dir.chapters.length).toBe(243)
+  expect(dir.chapters.at(-1)?.sourceChapterId).toBe('5243')
+})
+
+it('uses a known catalog path and orders five concurrent ranges without truncation', async () => {
+  fetcher.mockResolvedValueOnce(html({series:[{...row,raw_id:712}],count:'1'}))
+  await source.browse({page:1})
+  let active = 0, peak = 0
+  fetcher.mockImplementation(async input=>{
+    const url = new URL(String(input))
+    if (!url.pathname.startsWith('/api/')) {
+      expect(url.pathname).toBe('/en/novel/712/long-rail')
+      return html({serie:{serie_data:{...row,raw_id:712,chapter_count:612}}})
+    }
+    const start=Number(url.searchParams.get('start')), end=Number(url.searchParams.get('end'))
+    peak=Math.max(peak,++active)
+    await new Promise(resolve=>setTimeout(resolve, start===1?15:5))
+    active--
+    return Response.json({chapters:Array.from({length:end-start+1},(_,i)=>({order:start+i,id:1000+start+i}))})
+  })
+  const dir = await source.chapters({id:'712'})
+  expect(dir.chapters.length).toBe(612)
+  expect(dir.chapters[611].position).toBe(612)
+  expect(peak).toBe(5)
+})
+
 it('shares one book request and orders all ranges even when they come back in reverse', async () => {
   fetcher.mockImplementation(async href=>{
     const url = new URL(String(href))

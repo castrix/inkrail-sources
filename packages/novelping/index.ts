@@ -1,4 +1,6 @@
 import { load } from 'cheerio'
+import { load as loadDirectory } from 'cheerio/slim'
+import { sourceRateLimitError } from '../../src/source-rate-limit'
 import manifest from './manifest.json'
 
 const origin = 'https://novelping.com'
@@ -18,11 +20,21 @@ function coverUrl(src?: string) {
   return url.href
 }
 
-async function html(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(25000) })
-  if (!response.ok) throw Error('NovelPing returned ' + response.status)
-  return load(await response.text())
+// The reader and the download worker can ask for the same chapter together.
+// Share only in-flight work. Never cache a failed or changed chapter.
+const pendingHtml = new Map<string, Promise<string>>()
+function text(url: string) {
+  const prior = pendingHtml.get(url)
+  if (prior) return prior
+  const request = fetch(url, { signal: AbortSignal.timeout(25000) }).then(response => {
+    if (response.status === 429) throw sourceRateLimitError(response.headers.get('retry-after'))
+    if (!response.ok) throw Error('NovelPing returned ' + response.status)
+    return response.text()
+  }).finally(() => pendingHtml.delete(url))
+  pendingHtml.set(url, request)
+  return request
 }
+async function html(url: string) { return load(await text(url)) }
 const sorts = new Map([
   ['last-updated', 'LASTEST'], ['recently-added', 'NEW'], ['most-viewed', 'ALL_TIME'],
   ['popular-this-week', 'POPULAR'], ['top-rated', 'RATING'], ['most-chapters', 'CHAPTERS']
@@ -102,12 +114,13 @@ export default {
   },
   async chapters({id}) {
     const prefix = book(id) + '/'
-    const $ = await html(origin + '/ajax/chapter-archive?novelId=' + encodeURIComponent(id))
+    // The archive is a simple list fragment and can contain thousands of links.
+    const $ = loadDirectory(await text(origin + '/ajax/chapter-archive?novelId=' + encodeURIComponent(id)))
     const chapters = $('[data-chapter-item] a[title]').toArray().map((a, index) => {
-      const sourceUrl = new URL($(a).attr('href')!, origin).href
+      const sourceUrl = new URL(a.attribs.href, origin).href
       if (!sourceUrl.startsWith(prefix)) throw Error('Unexpected chapter URL')
       return { sourceChapterId: sourceUrl.slice(prefix.length), sourceUrl, position: index + 1,
-        titleOriginal: $(a).attr('title'), kind: 'MAIN' }
+        titleOriginal: a.attribs.title, kind: 'MAIN' }
     })
     if (!chapters.length) throw Error('Chapter directory unavailable')
     return { chapters, complete: true, expectedCount: chapters.length }
@@ -127,6 +140,7 @@ export default {
       await response.body?.cancel()
       response = await fetch(src.replace('/novel/','/novel_200_89/'), options)
     }
+    if (response.status === 429) throw sourceRateLimitError(response.headers.get('retry-after'))
     if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw Error('Cover unavailable')
     return {base64: Buffer.from(await response.arrayBuffer()).toString('base64')}
   }

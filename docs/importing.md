@@ -45,4 +45,4 @@ npm run check:public
 
 Review the staged public files and verify again from a clean checkout. Run `node scripts/package-release.mjs` to create the catalog ZIP, source ZIP and SHA-256 checksums in `work/release/` without using a signing key.
 
-Publishing to `main` updates the live repository index. A matching version tag such as `v0.2.0` triggers the GitHub release after tests and signature verification pass. Put release notes in `docs/releases/<tag>.md` before tagging.
+Publishing to `main` updates the live repository index. A matching version tag such as `v1.0.0` triggers the GitHub release after tests and signature verification pass. Put release notes in `docs/releases/<tag>.md` before tagging.

@@ -23,6 +23,13 @@ const genres = manifest.filters.find(field => field.key === 'genre')!.options!
 const statusNames = ['Ongoing','Completed','Hiatus']
 const tags = new Map<number, string>()
 const tagIds = new Map<string, number>()
+// Finder results already contain the canonical path. Using it saves the
+// generic /novel redirect while still validating the returned book ID.
+const catalogPaths = new Map<string,{href:string,until:number,count:number}>()
+export function listedChapterCount(id:string) {
+  const row = catalogPaths.get(id)
+  return row && row.until > Date.now() && Number.isSafeInteger(row.count) && row.count <= 100_000 ? row.count : 0
+}
 
 async function pageData<T>(url: string, signal?:AbortSignal): Promise<T> {
   const html = await (await request(url,signal)).text()
@@ -97,14 +104,25 @@ export async function catalog(options: Filters = {}, context?: {signal?:AbortSig
   const { series, count } = await finder(params,context?.signal)
   const results = series.filter(row => row.raw_id && row.data?.title).map(row => {
     const labels = (row.tags || []).map(id => tags.get(id)).filter((name): name is string => !!name)
-    return summary(row, labels.slice(0,8))
+    const item = summary(row, labels.slice(0,8))
+    catalogPaths.delete(item.sourceNovelId)
+    catalogPaths.set(item.sourceNovelId, {href:item.sourceUrl,count:item.chapterCount,until:Date.now()+120_000})
+    if (catalogPaths.size > 128) catalogPaths.delete(catalogPaths.keys().next().value!)
+    return item
   })
   return { results, hasNext: series.length > 0 && page * 10 < Number(count) }
 }
 
 const recent = new Map<string, { until:number; promise:Promise<Awaited<ReturnType<typeof readBook>>> }>()
 async function readBook(id:string) {
-  const { serie, tags } = await pageData<BookPage>(novelUrl(id))
+  const recentPath = catalogPaths.get(id)
+  const fallback = novelUrl(id)
+  const url = recentPath && recentPath.until > Date.now() ? recentPath.href : fallback
+  const { serie, tags } = await pageData<BookPage>(url).catch(error => {
+    if (url === fallback || ![404,410].includes(error?.statusCode)) throw error
+    catalogPaths.delete(id)
+    return pageData<BookPage>(fallback)
+  })
   const row = serie?.serie_data
   if (!row || String(row.raw_id) !== id) throw Error('WTR-LAB returned a different novel.')
   return {
