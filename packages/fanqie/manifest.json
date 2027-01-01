@@ -1,0 +1,30 @@
+{
+  "id": "fanqie",
+  "name": "Fanqie Novel (番茄小说)",
+  "version": "1.0.0",
+  "protocol": 1,
+  "entry": "index.mjs",
+  "mediaType": "NOVEL",
+  "contentRating": "SAFE",
+  "language": "zh-Hans",
+  "sourceLanguage": "zh-Hans",
+  "baseUrl": "https://fanqienovel.com",
+  "icon": "番",
+  "capabilities": ["search", "browse", "asset", "resolve", "chapters", "chapter", "browser"],
+  "verificationView": true,
+  "filters": [
+    {
+      "key": "sort", "label": "Sort by", "type": "select", "browseOnly": true,
+      "default": "popular", "options": ["popular", "latest", "word-count"]
+    },
+    {
+      "key": "audience", "label": "Audience", "type": "select", "browseOnly": true,
+      "default": "all", "options": ["all", "male", "female"]
+    },
+    {
+      "key": "status", "label": "Publication status", "type": "select", "browseOnly": true,
+      "default": "all", "options": ["all", "ongoing", "completed"]
+    }
+  ],
+  "settings": []
+}

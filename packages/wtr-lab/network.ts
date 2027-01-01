@@ -2,7 +2,7 @@ import { sourceFetch } from '../../src/network-fetch'
 import { sourceRateLimitError } from '../../src/source-rate-limit'
 
 import { origin, imageOrigin, imageUrl } from './links'
-import { session } from './session'
+import { browserContext, nativeSession } from './session'
 
 export async function request(href: string, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(18_000)
@@ -28,7 +28,13 @@ export async function request(href: string, signal?: AbortSignal) {
     if (response.status === 403 && expected === origin) {
       // A completed verification lives in the user's source-only profile.
       // Keep navigation on the same origin when using that profile's cookies.
-      const profile = await session.context(true)
+      await response.body?.cancel()
+      if (nativeSession) {
+        const page=await nativeSession.read(url.href,false,signal)
+        if(!page.html)throw Error('WAITING_FOR_ACCESS')
+        return new Response(page.html)
+      }
+      const profile = await browserContext(true)
       const saved = await profile.request.get(url.href, { maxRedirects:0, timeout:15_000 })
       try {
         const location = saved.headers().location

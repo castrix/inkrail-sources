@@ -4,9 +4,15 @@ Use [installation and trust](importing.md) to connect this catalog to Inkrail. I
 
 <img src="images/browse.webp" width="238" alt="Browse with pinned sources"> <img src="images/extensions.webp" width="238" alt="Available and installed extensions">
 
+## Fanqie Novel (番茄小说)
+
+Paste a Fanqie book or reader link into search to open the chapter list. The source pauses when a chapter is only available as a preview. See [Fanqie reading access](../packages/fanqie/README.md#reading-access) for verification and web access.
+
 ## TWKAN
 
 The first view opens on the weekly chart. Change the chart, category or publication state. A keyword search follows the site’s relevance order, with category and state filters applied to each result page. Enable Chinese in the Browse language selector if the source is hidden.
+
+TWKAN and WTR-LAB start with Chromium. For separate Windows profiles and WTR-LAB account controls, follow the [optional WebView2 setup](../src/windows/README.md).
 
 ## NovelPing
 

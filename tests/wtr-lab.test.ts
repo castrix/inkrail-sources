@@ -48,6 +48,7 @@ it('validates novel and chapter links and restricts browser handoff to canonical
     expect(verificationPage(invalid)).toBe('https://wtr-lab.com/en/novel-list')
   }
   expect((await source.browser({action:'status'})).status).toBe('CLOSED')
+  expect(source.verificationTab()).toBeUndefined()
   expect(fetcher).not.toHaveBeenCalled()
 })
 

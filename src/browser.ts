@@ -1,3 +1,4 @@
+import { createNovelSession, nativeNovelEnabled } from './windows/novel-session'
 import { createSourceBrowser } from './source-browser'
 import { sourceRateLimitError } from './source-rate-limit'
 
@@ -11,8 +12,8 @@ export function twkanVerificationPage(hint?: string) {
   return 'https://twkan.com/'
 }
 
-const session = createSourceBrowser({
-  name:'twkan', locale:'zh-TW', verificationPage:twkanVerificationPage,
+const chromium = createSourceBrowser({
+  name:'twkan', allowRetarget:true, locale:'zh-TW', verificationPage:twkanVerificationPage,
   async ready(page, target) {
     if (!target.includes('/txt/')) return true
     const current = new URL(page.url())
@@ -20,13 +21,21 @@ const session = createSourceBrowser({
   }
 })
 
+const nativeSession=nativeNovelEnabled() ? createNovelSession('twkan',twkanVerificationPage) : undefined
+const session=nativeSession || chromium
 export const hasManualTwkanWindow = session.hasManualWindow
 export const openManualTwkanSession = session.open
 export const closeManualTwkanSession = session.close
 export const manualTwkanStatus = session.status
+export const twkanVerificationTab = session.verificationTab
 
 export async function fetchRendered(url: string, expandDirectory = false) {
-  const browser = await session.context(true)
+  if(nativeSession) {
+    const page=await nativeSession.read(url,expandDirectory)
+    if(!page.html)throw Error('WAITING_FOR_ACCESS')
+    return page.html
+  }
+  const browser = await chromium.context(true)
   if (hasManualTwkanWindow() && (await manualTwkanStatus()).status === 'VERIFICATION_REQUIRED') {
     throw new Error('WAITING_FOR_ACCESS')
   }
@@ -52,7 +61,7 @@ export async function fetchRendered(url: string, expandDirectory = false) {
 }
 
 export async function fetchRenderedBinary(url: string, headers: Record<string, string> = {}) {
-  const browser = await session.context(true)
+  const browser = await chromium.context(true)
   const response = await browser.request.get(url, { headers, timeout: 45_000 })
   if (response.status() === 429) throw sourceRateLimitError(response.headers()['retry-after'] || null)
   if (!response.ok()) throw new Error(`Browser asset download returned HTTP ${response.status()}`)
@@ -60,7 +69,7 @@ export async function fetchRenderedBinary(url: string, headers: Record<string, s
 }
 
 export async function fetchRenderedText(url: string, headers: Record<string, string> = {}) {
-  const browser = await session.context(true)
+  const browser = await chromium.context(true)
   const response = await browser.request.get(url, { headers, timeout: 45_000 })
   if (response.status() === 429) throw sourceRateLimitError(response.headers()['retry-after'] || null)
   const text = await response.text()

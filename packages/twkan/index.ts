@@ -3,7 +3,7 @@ import { catalog } from './catalog'
 import { parseTwkanChapter, parseTwkanNovelId } from '../../src/parsers/twkan'
 import { fetchHtml } from '../../src/transport'
 import { asset } from '../../src/asset'
-import { openManualTwkanSession, manualTwkanStatus, closeManualTwkanSession, hasManualTwkanWindow } from '../../src/browser'
+import { openManualTwkanSession, manualTwkanStatus, closeManualTwkanSession, hasManualTwkanWindow, twkanVerificationTab } from '../../src/browser'
 export default {
  search: catalog,
  browse: catalog,
@@ -11,8 +11,9 @@ export default {
  chapters: async ({ id }) => (await fetchTwkanDirectory(id)).parsed,
  chapter: async ({ url }) => parseTwkanChapter((await fetchHtml(url, { forceBrowser: hasManualTwkanWindow(), timeout: 12_000 })).html),
  resolve: ({ url }) => ({ id: parseTwkanNovelId(url) }),
- browser: ({ action, verificationUrl }) => {
-   if (action === 'open') return openManualTwkanSession(verificationUrl)
+ verificationTab: twkanVerificationTab,
+ browser: ({ action, verificationUrl, viewport }) => {
+   if (action === 'open') return openManualTwkanSession(verificationUrl,viewport)
    if (action === 'close') return closeManualTwkanSession()
    return manualTwkanStatus()
  },

@@ -55,18 +55,26 @@ async function resolveUncached(state: ProxyState, key: string) {
   throw lastError instanceof Error ? lastError : new Error(`Inkrail DNS could not resolve ${key}`)
 }
 
-function openSocket(addresses: string[], port: number) {
+function openSocket(addresses: string[], port: number, closed: () => boolean) {
   return new Promise<Socket>((resolve, reject) => {
     let cursor = 0
     let lastError: Error | undefined
     const attempt = () => {
+      if (closed()) return reject(new Error('DNS proxy client closed'))
       const address = addresses[cursor++]
       if (!address) return reject(lastError || new Error('No resolved address accepted the connection'))
       const socket = connect({ host: address, port })
       socket.setTimeout(15_000)
-      socket.once('connect', () => { socket.setTimeout(0); resolve(socket) })
+      // Only a failed dial may advance to another address. Once CONNECT has
+      // succeeded the browser owns the tunnel, even when navigation cancels it.
+      const retry = (error: Error) => { lastError = error; attempt() }
+      socket.once('error', retry)
+      socket.once('connect', () => {
+        socket.off('error', retry)
+        socket.setTimeout(0)
+        resolve(socket)
+      })
       socket.once('timeout', () => socket.destroy(new Error(`Connection to ${address}:${port} timed out`)))
-      socket.once('error', error => { lastError = error; attempt() })
     }
     attempt()
   })
@@ -83,14 +91,17 @@ async function startProxy(): Promise<ProxyState> {
   server.on('connect', (request, client, head) => {
     client.on('error', () => undefined)
     const target = authority(request.url || '')
-    void resolveHost(state, target.host).then(addresses => openSocket(addresses, target.port)).then(upstream => {
+    const closed = () => client.destroyed || client.readableEnded || client.writableEnded
+    void resolveHost(state, target.host).then(addresses => openSocket(addresses, target.port, closed)).then(upstream => {
       upstream.on('error', () => client.destroy())
+      if (closed()) { upstream.destroy(); return }
       client.on('close', () => upstream.destroy())
       client.write('HTTP/1.1 200 Connection Established\r\nProxy-Agent: Inkrail\r\n\r\n')
       if (head.length) upstream.write(head)
       upstream.pipe(client)
       client.pipe(upstream)
     }).catch(error => {
+      if (closed()) return
       client.end(`HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n${error instanceof Error ? error.message : String(error)}`)
     })
   })

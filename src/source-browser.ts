@@ -17,6 +17,8 @@ type ManualBrowserState = {
 // open a visible window. Headless work reuses the saved session after closing.
 export function createSourceBrowser(options: {
   name: string
+  localBrowser?: () => { executablePath: string, env: Record<string,string> }
+  allowRetarget?: boolean
   locale: string
   verificationPage: (hint?: string) => string
   ready: (page: Page, target: string) => Promise<boolean>
@@ -24,6 +26,7 @@ export function createSourceBrowser(options: {
   let instanceContext: BrowserContext | undefined
   let headful = false
   let manualPage: Page | undefined
+  let welcomePage: Page | undefined
 
   function state(status: ManualBrowserState['status'], values: Partial<ManualBrowserState> = {}): ManualBrowserState {
     const next = { status, url: null, title: null, message: null, checkedAt: new Date().toISOString(), canClose: !!manualPage && !manualPage.isClosed(), ...values }
@@ -70,33 +73,56 @@ export function createSourceBrowser(options: {
     const proxyUrl = await scraperProxyUrl()
     const instance = await chromium.launchPersistentContext(profile, {
       headless,
+      ...(options.localBrowser ? { ...options.localBrowser(), chromiumSandbox:true, acceptDownloads:false } : {}),
       viewport: { width: 1280, height: 900 },
       locale: options.locale,
       ...(proxyUrl ? { proxy: { server: proxyUrl } } : {})
     })
     instanceContext = instance
     headful = !headless
+    // Only reuse Chromium's fresh launch tab once. A later blank page may
+    // already belong to a worker that has not started navigating yet.
+    welcomePage = headful ? instance.pages().find(page => page.url() === 'about:blank') : undefined
     instance.on('close', () => {
       if (instanceContext !== instance) return
       instanceContext = undefined
       manualPage = undefined
+      welcomePage = undefined
       state('CLOSED')
     })
     return instance
   }
 
   let verificationPage: string | undefined
-  async function open(hint?: string) {
+  // Only the owner-opened tab can be viewed. Never fall back to another page
+  // in the profile (downloads may be running in the same browser context).
+  function verificationTab(): Page | undefined {
+    if (!manualPage || manualPage.isClosed() || !verificationPage) return
+    const current = URL.parse(manualPage.url())
+    if (current?.protocol === 'https:' && !current.username && !current.password &&
+        current.origin === new URL(verificationPage).origin) return manualPage
+  }
+
+  async function open(hint?: string, viewport?: { width:number; height:number }) {
     const url = options.verificationPage(hint)
     state('OPENING')
     try {
       const browser = await context(false)
       const current = manualPage
       if (current && !current.isClosed()) {
+        if (hint && options.allowRetarget && url !== verificationPage) {
+          verificationPage = url
+          await current.goto(url, { waitUntil:'domcontentloaded', timeout:45_000 })
+        }
         await current.bringToFront()
         return status()
       }
-      const page = browser.pages().find(p => p.url() === 'about:blank') || await browser.newPage()
+      const blank = welcomePage
+      welcomePage = undefined
+      const page = blank && !blank.isClosed() && blank.url() === 'about:blank' ? blank : await browser.newPage()
+      // Size a new manual tab before the site renders. Reattaching the phone
+      // to an existing tab must not reload or reinitialize the document.
+      if (viewport) await page.setViewportSize(viewport)
       manualPage = page
       verificationPage = url
       await page.goto(url, { waitUntil:'domcontentloaded', timeout:45_000 })
@@ -132,5 +158,11 @@ export function createSourceBrowser(options: {
     }
   }
 
-  return { context, hasManualWindow, open, close, status }
+  async function closeIdle() {
+    if (switching || hasManualWindow()) return false
+    if (instanceContext) await instanceContext.close()
+    return true
+  }
+
+  return { context, hasManualWindow, open, close, closeIdle, status, verificationTab, profileDirectory }
 }

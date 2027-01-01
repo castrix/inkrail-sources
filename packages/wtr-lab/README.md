@@ -6,7 +6,9 @@ Paste a WTR-LAB novel or chapter link to open the novel. The stable source ID is
 
 ## Reading
 
-Install Chromium through Inkrail's browser support on the host. Listing and title requests normally use HTTP. Chapters use the site's rendered reader and its usual language selection. If the selected translation needs an account, the adapter can use the site's free Web tab where available. It does not buy tickets, submit unlock requests or solve security checks. See [WTR-LAB's chapter access guide](https://wtr-lab.com/en/faq/2/chapter-unlock-system).
+Chromium is the default. On Windows x64, [install the optional WebView2 helper](../../src/windows/README.md) and select **Windows WebView2** to use the account controls in Inkrail Open 2.1 or later. Listing and title requests normally use HTTP. Chapters use the site's rendered reader and its usual language selection. If the selected translation needs an account, the adapter can use the site's free Web tab where available. It does not buy tickets, submit unlock requests or solve security checks. See [WTR-LAB's chapter access guide](https://wtr-lab.com/en/faq/2/chapter-unlock-system).
+
+For account access, open **Source settings → WTR-LAB → Account**. Choose **Sign in on PC** to type directly into the WTR-LAB window or **Continue with email** on a secure connection. **Check sign-in** checks the account separately from chapter access. **Verify here** shows the same WebView2 control for a manual security check. Disconnect clears only the WTR-LAB WebView2 profile.
 
 When Inkrail pauses a job for verification, open **Settings → Browser sessions → WTR-LAB** on the host. Complete any check on WTR-LAB, wait for the requested text to appear, close the window and resume the waiting job. The profile is private to the WTR-LAB source. Avoid sharing profile files, session data or credentials.
 

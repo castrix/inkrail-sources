@@ -60,6 +60,9 @@ describe('TWKAN adapter', () => {
     expect(classifyTwkanChapter('月末總結+月票抽獎')).toBe('ANNOUNCEMENT')
     expect(classifyTwkanChapter('第十二章 新形象')).toBe('MAIN')
     expect(classifyTwkanChapter('第476章 造物權能【月中求月票！】')).toBe('MAIN')
+    expect(classifyTwkanChapter('第125章 見過拂塵道長（求月票）')).toBe('MAIN')
+    expect(classifyTwkanChapter('第82章 新月（月票加')).toBe('MAIN')
+    expect(classifyTwkanChapter('請假一天，求月票')).toBe('ANNOUNCEMENT')
   })
 
   it('builds search URLs and parses source cards without importing them', () => {

@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 import { clean, novelUrl, numberId, origin, parseLink } from './links'
-import { session } from './session'
+import { session, browserContext, nativeSession } from './session'
 import { sourceRateLimitError } from '../../src/source-rate-limit'
 
 type Chapter = { bookId:string; id:string; url:string }
@@ -71,7 +71,11 @@ export async function readPage(page:Page, input:Chapter) {
     text:(node as HTMLElement).innerText.trim(),
     heading:node.getAttribute('data-line') === '0' && !!node.querySelector(':scope > b')
   })))
-  const titleOriginal = clean(lines[0]?.heading && lines[0].text) || clean(record.title) || 'Chapter ' + order
+  return chapterText(lines,record.title,order)
+}
+
+function chapterText(lines:Array<{text:string;heading:boolean}>,title:unknown,order:string) {
+  const titleOriginal = clean(lines[0]?.heading && lines[0].text) || clean(title) || 'Chapter ' + order
   const paragraphs = lines.filter(line => !line.heading).map(line => line.text).filter(Boolean)
   if (!paragraphs.length) throw Error('WTR-LAB returned an empty chapter.')
   return { titleOriginal, paragraphs, publishedAt:null }
@@ -81,7 +85,13 @@ export async function chapter(input:Chapter, context?:{signal?:AbortSignal}) {
   readerTarget(input)
   context?.signal?.throwIfAborted()
   if (session.hasManualWindow() && (await session.status()).status === 'VERIFICATION_REQUIRED') throw Error('WAITING_FOR_ACCESS')
-  const page = await (await session.context(true)).newPage()
+  if(nativeSession) {
+    const {url,order}=readerTarget(input)
+    const result=await nativeSession.read(url,false,context?.signal)
+    if(result.chapterId!==input.id) throw Error('The WTR-LAB chapter changed. Refresh the novel first.')
+    return chapterText(result.lines || [],result.title,order)
+  }
+  const page = await (await browserContext(true)).newPage()
   const cancel = () => { void page.close().catch(() => {}) }
   context?.signal?.addEventListener('abort', cancel, {once:true})
   try {

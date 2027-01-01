@@ -1,8 +1,9 @@
-import { Impit } from 'impit'
+import { Impit, type RequestInit as ImpitRequestInit } from 'impit'
 import { scraperProxyUrl } from './scraper-dns'
 
 let client: Impit | undefined
-export const sourceFetch: typeof fetch = async (input, init) => {
+// Both transports must accept the same options, including the HTTP method.
+export const sourceFetch = async (input: string | URL | Request, init?: RequestInit & ImpitRequestInit): Promise<Response> => {
   const proxyUrl = await scraperProxyUrl()
   if (!proxyUrl) return fetch(input, init)
   client ||= new Impit({ proxyUrl })
