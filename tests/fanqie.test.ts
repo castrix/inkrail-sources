@@ -80,6 +80,29 @@ describe('Fanqie links and book data', () => {
 })
 
 describe('Fanqie chapters', () => {
+  it('reads profile responses with bare undefined fields without changing quoted prose or escapes', async () => {
+    const line = String.raw`literal undefined, "libra":undefined, }; and \path`
+    const payload = JSON.stringify({ reader: { chapterData: { ...chapter, content: '<p>' + line + '</p>' } } })
+    const html = '<script>window.__INITIAL_STATE__ = {\n"common":{"libra":undefined,"flags":[undefined,1]},' +
+      payload.slice(1) + '; window.after = {"ignored":true};</script>'
+    respond(html)
+    expect((await source.chapter({ id: two, bookId: id })).paragraphs).toEqual([line])
+    const bookPage = state({ page: book }).replace('{"page":', '{"common":{"libra":undefined},"page":')
+    expect(parseBook(bookPage, id).bookName).toBe(book.bookName)
+  })
+
+  it('keeps locked profile responses paused and rejects unknown locks and executable expressions', async () => {
+    const withLibra = (lock: string) => chapterPage({}).replace('"isChapterLock":false', '"libra":undefined,"isChapterLock":' + lock)
+    respond(withLibra('true'))
+    await expect(source.chapter({ id: two, bookId: id })).rejects.toMatchObject({ code: 'WAITING_FOR_ACCESS' })
+    respond(withLibra('undefined'))
+    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/missing/)
+    respond(withLibra('(() => false)()'))
+    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/Invalid Fanqie page data/)
+    respond('<script>window.__INITIAL_STATE__={"reader":{"libra":undefined')
+    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/Incomplete Fanqie page data/)
+  })
+
   it('converts the reader and library fonts separately and rejects unassigned characters', () => {
     expect(text('\ue3e8\ue3e9')).toBe('D在')
     expect(text('\ue3e8\ue3e9', 'library')).toBe('体y')

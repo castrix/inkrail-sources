@@ -55,11 +55,37 @@ export type Reader = Entry & {
   bookId: string; isChapterLock: boolean; chapterWordNumber: string; content: string; firstPassTime?: string
 }
 
-// Only parse the site's serialized data, never execute inline script.
+// The server sometimes serializes optional values (e.g. libra) as bare
+// undefined. Read a single object, leaving strings and quoted escapes intact.
+// JSON.parse still rejects expressions. Never evaluate the site's scripts.
 function state(html: string) {
-  const json = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[^\r\n]*\})\s*;/)?.[1]
-  if (!json) throw Error('Fanqie page data is missing.')
-  return JSON.parse(json) as { page?: Book; reader?: { chapterData?: Reader }; common?: { css?: string } }
+  const start = /window\.__INITIAL_STATE__\s*=\s*(?=\{)/.exec(html)
+  if (!start) throw Error('Fanqie page data is missing.')
+  let from = start.index + start[0].length
+  let depth = 0
+  let quoted = false
+  const chunks: string[] = []
+  for (let i = from; i < html.length; i++) {
+    const char = html[i]
+    if (quoted) {
+      if (char === '\\') i++
+      else if (char === '"') quoted = false
+    } else if (char === '"') quoted = true
+    else if (char === '{') depth++
+    else if (char === '}' && --depth === 0) {
+      chunks.push(html.slice(from, i + 1))
+      try {
+        return JSON.parse(chunks.join('')) as { page?: Book; reader?: { chapterData?: Reader }; common?: { css?: string } }
+      } catch {
+        throw Error('Invalid Fanqie page data.')
+      }
+    } else if (char === 'u' && html.startsWith('undefined', i)) {
+      chunks.push(html.slice(from, i), 'null')
+      i += 'undefined'.length - 1
+      from = i + 1
+    }
+  }
+  throw Error('Incomplete Fanqie page data.')
 }
 
 export function parseBook(html: string, id: string) {
