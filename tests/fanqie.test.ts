@@ -86,7 +86,7 @@ describe('Fanqie chapters', () => {
     const html = '<script>window.__INITIAL_STATE__ = {\n"common":{"libra":undefined,"flags":[undefined,1]},' +
       payload.slice(1) + '; window.after = {"ignored":true};</script>'
     respond(html)
-    expect((await source.chapter({ id: two, bookId: id })).paragraphs).toEqual([line])
+    expect((await source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).paragraphs).toEqual([line])
     const bookPage = state({ page: book }).replace('{"page":', '{"common":{"libra":undefined},"page":')
     expect(parseBook(bookPage, id).bookName).toBe(book.bookName)
   })
@@ -94,13 +94,13 @@ describe('Fanqie chapters', () => {
   it('keeps locked profile responses paused and rejects unknown locks and executable expressions', async () => {
     const withLibra = (lock: string) => chapterPage({}).replace('"isChapterLock":false', '"libra":undefined,"isChapterLock":' + lock)
     respond(withLibra('true'))
-    await expect(source.chapter({ id: two, bookId: id })).rejects.toMatchObject({ code: 'WAITING_FOR_ACCESS' })
+    await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toMatchObject({ code: 'WAITING_FOR_ACCESS' })
     respond(withLibra('undefined'))
-    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/missing/)
+    await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toThrow(/missing/)
     respond(withLibra('(() => false)()'))
-    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/Invalid Fanqie page data/)
+    await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toThrow(/Invalid Fanqie page data/)
     respond('<script>window.__INITIAL_STATE__={"reader":{"libra":undefined')
-    await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow(/Incomplete Fanqie page data/)
+    await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toThrow(/Incomplete Fanqie page data/)
   })
 
   it('converts the reader and library fonts separately and rejects unassigned characters', () => {
@@ -113,7 +113,7 @@ describe('Fanqie chapters', () => {
 
   it('reads the requested chapter only and preserves paragraph breaks, entities and the publication time', async () => {
     respond(chapterPage({ content: '<p>春风&amp;雨</p><p>花<br>\ue3e9</p>' }) + '<p>unrelated comment</p>')
-    expect(await source.chapter({ id: two, bookId: id, url: 'https://example.invalid' })).toEqual({
+    expect(await source.chapter({ id: two, bookId: id, url: 'https://example.invalid' }, { config: { readerMode: 'Web' } })).toEqual({
       titleOriginal: chapter.title, paragraphs: ['春风&雨', '花', '在'], publishedAt: '2023-11-14T22:13:20.000Z'
     })
     expect(fetcher.mock.calls[0]![0]).toBe(reader)
@@ -121,14 +121,14 @@ describe('Fanqie chapters', () => {
 
   it('never saves an SVIP excerpt even if needPay is zero or the preview looks complete', async () => {
     respond(chapterPage({ isChapterLock: true, needPay: 0 }))
-    await expect(source.chapter({ id: two, bookId: id })).rejects.toMatchObject({ code: 'WAITING_FOR_ACCESS' })
+    await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toMatchObject({ code: 'WAITING_FOR_ACCESS' })
     expect(() => chapterText({ ...chapter, chapterWordNumber: '1000' }, font)).toThrow(/incomplete/)
   })
 
   it('rejects a mismatched chapter or book, a missing lock state, and blank content', async () => {
     for (const changes of [{ itemId: one }, { bookId: two }, { isChapterLock: undefined }, { content: '' }]) {
       respond(chapterPage(changes))
-      await expect(source.chapter({ id: two, bookId: id })).rejects.toThrow()
+      await expect(source.chapter({ id: two, bookId: id }, { config: { readerMode: 'Web' } })).rejects.toThrow()
     }
   })
 })
@@ -197,5 +197,36 @@ describe('Fanqie catalog and covers', () => {
     expect(fetcher.mock.calls.map(([u]) => u)).toEqual([url, picture])
     await expect(source.metadata({ id }, { signal: AbortSignal.abort() })).rejects.toThrow()
     expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Fanqie chapter HTTP path', () => {
+  it('accepts a complete chapter JSON response with matching book and item IDs in one request', async () => {
+    respond(JSON.stringify({ code: 0, data: { chapterData: chapter } }))
+    expect((await source.chapter({ id: two, bookId: id })).paragraphs).toEqual(['春风&雨', '花开'])
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(fetcher.mock.calls[0]![0]).toBe(origin + '/api/reader/full?itemId=' + two)
+  })
+
+  it('rejects locked, missing and wrong-ID API data and reads the matching web page', async () => {
+    for (const changes of [{ itemId: one }, { bookId: one }, { isChapterLock: true }, { title: '' }]) {
+      respond(JSON.stringify({ code: 0, data: { chapterData: { ...chapter, ...changes, content: '<p>不会存储的内容</p>' } } }))
+      respond(chapterPage())
+      expect((await source.chapter({ id: two, bookId: id })).paragraphs).toEqual(['春风&雨', '花开'])
+    }
+  })
+
+  it('respects HTTP 429 responses without issuing additional requests', async () => {
+    fetcher.mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': '12' } }))
+    await expect(source.chapter({ id: two, bookId: id })).rejects.toMatchObject({ statusCode: 429 })
+    expect(fetcher).toHaveBeenCalledOnce()
+  })
+
+  it('backs off the JSON path on verification and keeps public pages usable', async () => {
+    fetcher.mockResolvedValueOnce(new Response('', { headers: { 'bdturing-verify': '1' } }))
+    respond(chapterPage())
+    respond(chapterPage())
+    for (let n = 0; n < 2; n++) expect((await source.chapter({ id: two, bookId: id })).paragraphs).toHaveLength(2)
+    expect(fetcher.mock.calls.map(args => args[0])).toEqual([origin + '/api/reader/full?itemId=' + two, reader, reader])
   })
 })

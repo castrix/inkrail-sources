@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.inkrail.fanqie">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30"/>
+    <application android:label="Inkrail Fanqie Reader" android:allowBackup="false" android:hasCode="true" />
+    <instrumentation android:name=".Read" android:targetPackage="org.inkrail.fanqie" android:label="Inkrail Fanqie Reader" />
+</manifest>

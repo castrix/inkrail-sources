@@ -4,7 +4,11 @@ import { createSourceBrowser } from '../../src/source-browser'
 import { sourceRateLimitError } from '../../src/source-rate-limit'
 import { accessRequired, bookUrl, coverUrl, origin, parseLink, readerUrl } from './parsers'
 
-export type Context = { signal?: AbortSignal }
+export type Context = {
+  signal?: AbortSignal
+  dataDir?: string
+  config?: { readerMode?: string }
+}
 type BrowserAction = { action: string; verificationUrl?: string; viewport?: { width: number; height: number } }
 
 function verificationPage(hint?: string) {
@@ -41,10 +45,13 @@ function timeout(signal?: AbortSignal) {
   return signal ? AbortSignal.any([signal, limit]) : limit
 }
 
-export async function site(url: string, signal?: AbortSignal) {
+export async function site(url: string, signal?: AbortSignal, readerId?: string) {
   signal?.throwIfAborted()
   if (!url.startsWith(origin + '/')) throw Error('Unexpected Fanqie host.')
-  const headers = { 'accept-language': 'zh-CN,zh;q=0.9', referer: origin + '/' }
+  const headers: Record<string, string> = {
+    'accept-language': 'zh-CN,zh;q=0.9', referer: readerId ? readerUrl(readerId) : origin + '/'
+  }
+  if (readerId) headers.ismobile = '0'
   let response: Response
   // Only an owner-opened profile can supply a session. Public browsing and
   // reading do not require Chromium. Cookies never follow a redirect or image.

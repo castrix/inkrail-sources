@@ -1,6 +1,7 @@
 import { browser, image, site, verificationTab, type Context } from './network'
-import { bookUrl, chapterText, coverUrl, directory, language, metadata, origin, parseBook, parseLink, parseReader, readerUrl, status } from './parsers'
+import { bookUrl, coverUrl, directory, language, metadata, origin, parseBook, parseLink, parseReader, readerUrl, status } from './parsers'
 import { text } from './text'
+import { readChapter } from './reader'
 
 // Inkrail requests book metadata and the directory concurrently. Share that
 // snapshot, but start a fresh fetch on the next sync, even after an error.
@@ -96,7 +97,7 @@ export default {
   },
   async chapter({ id, bookId }: { id: string; bookId: string; url?: string }, context?: Context) {
     bookUrl(bookId)
-    const { chapter, css } = parseReader(await site(readerUrl(id), context?.signal), id, bookId)
-    return chapterText(chapter, css)
+    readerUrl(id)
+    return readChapter(id, bookId, context)
   }
 }

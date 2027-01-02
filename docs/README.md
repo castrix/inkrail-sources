@@ -6,7 +6,7 @@ Use [installation and trust](importing.md) to connect this catalog to Inkrail. I
 
 ## Fanqie Novel (番茄小说)
 
-Paste a Fanqie book or reader link into search to open the chapter list. The source pauses when a chapter is only available as a preview. See [Fanqie reading access](../packages/fanqie/README.md#reading-access) for verification and web access.
+Paste a Fanqie book or reader link into search to open the chapter list. Choose a [reading mode](../packages/fanqie/README.md#reading-access) to use Fanqie's reading endpoints, an optional local Android guest profile or a web session. A preview alone never counts as a full chapter.
 
 ## TWKAN
 

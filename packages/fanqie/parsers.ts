@@ -147,18 +147,22 @@ export function parseReader(html: string, id: string, bookId?: string) {
   return { chapter, css: data.common?.css || '' }
 }
 
-export function chapterText(chapter: Reader, css: string) {
-  // The preview also has a title, paragraphs and the *full* chapter's word
-  // count. Never persist it, including when needPay is zero.
-  if (chapter.isChapterLock === true) throw accessRequired()
-  if (chapter.isChapterLock !== false || !chapter.content || !text(chapter.title)) throw Error('Fanqie chapter data is missing.')
+function readerLines(chapter: Reader, css: string) {
   if (/[\ue000-\uf8ff]/.test(chapter.content) && !css.includes('/dc027189e0ba4cd.woff2')) {
     throw Error('Unrecognized Fanqie reader font.')
   }
   const $ = load(chapter.content, {}, false)
   $('script,style,noscript').remove()
   $('br').replaceWith('\n')
-  const lines = $('p').toArray().map(p => $(p).text())
+  return $('p').toArray().map(p => $(p).text())
+}
+
+export function chapterText(chapter: Reader, css: string) {
+  // The preview also has a title, paragraphs and the *full* chapter's word
+  // count. Never persist it, including when needPay is zero.
+  if (chapter.isChapterLock === true) throw accessRequired()
+  if (chapter.isChapterLock !== false || !chapter.content || !text(chapter.title)) throw Error('Fanqie chapter data is missing.')
+  const lines = readerLines(chapter, css)
   const size = lines.join('').length
   const expected = Number(chapter.chapterWordNumber)
   if (!size || !Number.isSafeInteger(expected) || expected < 1 || size < expected) {
@@ -167,4 +171,39 @@ export function chapterText(chapter: Reader, css: string) {
   const paragraphs = lines.flatMap(line => line.split(/\r?\n/).map(part => text(part))).filter(Boolean)
   if (!paragraphs.length) throw Error('Fanqie returned empty chapter text.')
   return { titleOriginal: text(chapter.title), paragraphs, publishedAt: date(chapter.firstPassTime) }
+}
+
+export function androidLink(bookId: string, chapterId: string) {
+  return 'dragon1967://reading?bookId=' + identifier(bookId) + '&chapterId=' + identifier(chapterId)
+}
+
+export function openingText(chapter: Reader, css: string) {
+  return readerLines(chapter, css).map(p => text(p)).join('')
+}
+
+export type AppChapter = {
+  bookId: string
+  chapterId: string
+  title: string
+  paragraphs: string[]
+}
+
+// A deep link can land on the cover, an old reading position, or a partial
+// page. Compare the actual text with the independently fetched reader page.
+export function appChapterText(chapter: Reader, css: string, result: AppChapter) {
+  const titleOriginal = text(chapter.title)
+  const expected = Number(chapter.chapterWordNumber)
+  if (chapter.isChapterLock !== true || !result || result.bookId !== chapter.bookId ||
+      result.chapterId !== chapter.itemId || !titleOriginal || typeof result.title !== 'string' ||
+      result.title.replace(/\s/g, '') !== titleOriginal.replace(/\s/g, '') ||
+      !Number.isSafeInteger(expected) || expected < 1 || !Array.isArray(result.paragraphs) ||
+      !result.paragraphs.length || result.paragraphs.some(p => typeof p !== 'string' ||
+        !p.trim() || /[\u0000-\u001f\ue000-\uf8ff\ufffd]/u.test(p))) throw accessRequired()
+  const paragraphs = result.paragraphs.map(p => p.trim())
+  const body = paragraphs.join('')
+  const opening = openingText(chapter, css)
+  if (body.length !== expected || !opening || opening.length >= expected || !body.startsWith(opening)) {
+    throw accessRequired()
+  }
+  return { titleOriginal, paragraphs, publishedAt: date(chapter.firstPassTime) }
 }

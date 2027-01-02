@@ -1,17 +1,25 @@
 # Fanqie Novel (番茄小说)
 
-Open **Sources → Fanqie Novel** and paste a `https://fanqienovel.com/page/<book-id>` or `https://fanqienovel.com/reader/<chapter-id>` link in the search field. Both open the full book directory. A numeric book ID also works. Choose the chapters you want to download from the book page.
+Open **Browse → Sources → Fanqie Novel**. Paste a `https://fanqienovel.com/page/<book-id>` or `https://fanqienovel.com/reader/<chapter-id>` link in search. Both open the book directory. A numeric book ID also works. Choose the chapters to download on the book page.
 
-Browse by popularity, recent updates or word count. Audience and publication status apply to browsing. Keyword search uses Fanqie's own relevance order and may require site verification. If search is blocked, use a direct link.
+Browse by popularity, recent updates or word count. Audience and publication status apply to browsing. Keyword search follows Fanqie's relevance order. If search requires verification, try the book link.
 
 ## Reading access
 
-Fanqie can list a chapter in the directory while showing only an excerpt on the web. The source checks the book and chapter IDs, access flag and text length. A locked chapter pauses the job for access. Inkrail does not store the excerpt as a completed chapter.
+In **Browse → Extensions**, open Fanqie Novel's settings, choose **Chapter reader** and select **Save settings**.
 
-For a verification challenge or an account with web reading access, use **Session** on the source page or **Settings → Browser sessions → Fanqie Novel**. Complete verification or sign in on Fanqie's page, then retry the search or resume the job. The source uses a separate Chromium profile. No credentials belong in extension settings.
+| Mode | What Inkrail uses |
+| --- | --- |
+| **API first** (default) | Fanqie's web API, reader page and first-party mobile endpoint. No emulator starts. |
+| **API + Android** | The same HTTP requests, then a locally paired guest reader for web previews that the Android app can open in full. Requires the [Android setup](android/README.md). |
+| **Web** | The website reader page and any web session you opened. |
 
-Free access in the official mobile app does not imply free web access. Fanqie may require SVIP for web reading. If the website still shows a preview, select only chapters you can open in full.
+The app and the website have separate access rules. Signing in is optional for public pages. For web verification, use **Settings → Browser sessions → Fanqie Novel**, complete verification on Fanqie's own page, then resume the job. A mobile guest profile stays on Android. The mobile HTTP request sends public book and chapter IDs to Fanqie and accepts only verified, readable text. An empty response can occur even for a chapter available in the app.
+
+For a web preview, the source checks the returned book and chapter IDs, title, opening text and full character count before it accepts an app result. It caches verified results under `<Inkrail data>/extensions/state/fanqie/chapters` and checks them against the reader page on reuse. Keep this directory private. No third-party chapter service is required.
+
+If the source cannot verify a complete chapter, it pauses. A listed chapter or preview is never enough to mark the download complete. In Android mode, check the dedicated emulator for an unavailable chapter, an unexpected dialog or an incompatible layout before resuming. Use the default serial download setting with this mode. Long chapters and slow boots can exceed Inkrail's request timeout.
 
 ## Maintainers
 
-Run `node node_modules/vitest/vitest.mjs run tests/fanqie.test.ts`. Fixtures are synthetic. The library and reader use different private-use font mappings in `text.ts`. If the site changes a font, verify its rendered characters and update the corresponding table before accepting the new font. Keep book and chapter IDs as strings throughout.
+Run `node node_modules/vitest/vitest.mjs run tests/fanqie.test.ts tests/fanqie-mobile.test.ts tests/fanqie-guest.test.ts`. Fixtures are synthetic and require no emulator. The library and reader use different font mappings in `text.ts`. Verify new fonts against rendered characters before changing these mappings. Preserve book and chapter IDs as decimal strings.
